@@ -47,3 +47,15 @@ variable "github_branch" {
   type        = string
   default     = "main"
 }
+
+variable "github_owner_id" {
+  description = "Immutable GitHub repository owner ID"
+  type        = string
+  default     = "76858684"
+}
+
+variable "github_repository_id" {
+  description = "Immutable GitHub repository ID"
+  type        = string
+  default     = "1501539490"
+}
