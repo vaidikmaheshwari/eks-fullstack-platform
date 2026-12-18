@@ -27,32 +27,55 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      # Step 1: Checkout source code
       - name: Checkout source code
         uses: actions/checkout@v4
 
+      # Step 2: Validate required variables
+      - name: Validate configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          : "${AWS_REGION:?AWS_REGION is missing}"
+          : "${PROJECT_NAME:?PROJECT_NAME is missing}"
+          : "${AWS_ROLE_ARN:?AWS_ROLE_ARN is missing}"
+
+          echo "AWS Region: $AWS_REGION"
+          echo "Project Name: $PROJECT_NAME"
+          echo "Configuration validated successfully"
+
+      # Step 3: Authenticate with AWS using OIDC
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions
 
+      # Step 4: Verify AWS authentication
       - name: Verify AWS identity
         run: aws sts get-caller-identity
 
+      # Step 5: Authenticate Docker with ECR
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      # Step 6: Generate unique image tag
       - name: Generate image tag
         run: |
           IMAGE_TAG="${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
           echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
           echo "Image tag: $IMAGE_TAG"
 
+      # Step 7: Build all three Docker images
       - name: Build Docker images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
+          set -euo pipefail
+
           for SERVICE in frontend user-service task-service
           do
             IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
@@ -64,10 +87,13 @@ jobs:
               "./application/$SERVICE"
           done
 
+      # Step 8: Push Docker images to ECR
       - name: Push Docker images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
+          set -euo pipefail
+
           for SERVICE in frontend user-service task-service
           do
             IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
@@ -77,11 +103,14 @@ jobs:
             docker push "$IMAGE_URI"
           done
 
+      # Step 9: Display build summary
       - name: Build summary
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          echo "## Docker images pushed" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Docker images pushed successfully" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "**Image Tag:** $IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
 
           for SERVICE in frontend user-service task-service
           do
