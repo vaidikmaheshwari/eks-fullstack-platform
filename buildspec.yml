@@ -1,0 +1,45 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  pre_build:
+    commands:
+      - echo "logging in to Amazon ECR"
+      - export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+      - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+      - export IMAGE_TAG="$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c 1-7)-${CODEBUILD_BUILD_NUMBER}"
+      - echo "Image tag is $IMAGE_TAG"
+
+  build:
+    commands:
+      - echo "Building application images"
+      - |
+        for SERVICE in frontend user-service task-service
+        do 
+          IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
+          echo "Building $IMAGE_URI"
+
+          docker build \
+            -t "$IMAGE_URI" \
+            "./application/$SERVICE" || exit 1
+        done
+
+  post_build:
+    commands:
+      - |
+        if [ "$CODEBUILD_BUILD_SUCCEEDING != "1" ]; then
+          echo "Build failed. Skipping image push."
+          exit 1
+        fi
+      - echo "Pushing image to ECR"
+      - |
+        for SERVICE in frontend user-service task-service
+        do
+          IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
+          docker push "$IMAGE_URI" || exit 1
+        done
+
+      - echo "ALL image pushed successfully"
+      - echo "IMAGE_TAG=$IMAGE_TAG"
