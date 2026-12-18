@@ -31,7 +31,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      # Step 2: Validate required variables
+      # Step 2: Validate configuration
       - name: Validate configuration
         env:
           AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
@@ -40,36 +40,86 @@ jobs:
           : "${PROJECT_NAME:?PROJECT_NAME is missing}"
           : "${AWS_ROLE_ARN:?AWS_ROLE_ARN is missing}"
 
-          echo "AWS Region: $AWS_REGION"
+          echo "AWS region: $AWS_REGION"
           echo "Project Name: $PROJECT_NAME"
           echo "Configuration validated successfully"
 
-      # Step 3: Authenticate with AWS using OIDC
+      # Step 3: Debug GitHub OIDC token claims
+      - name: Debug OIDC token claims
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF"
+          echo "Event: $GITHUB_EVENT_NAME"
+
+          TOKEN=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -er '.value')
+
+          echo "::add-mask::$TOKEN"
+
+          export TOKEN
+
+          python3 - <<'PY'
+          import os
+          import json
+          import base64
+
+          token = os.environ["TOKEN"]
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          print("\n===== OIDC TOKEN CLAIMS =====")
+
+          for key in [
+              "iss",
+              "sub",
+              "aud",
+              "repository",
+              "ref",
+              "event_name"
+          ]:
+              print(f"{key}: {claims.get(key)}")
+
+          print("=============================")
+          PY
+
+          unset TOKEN
+
+      # Step 4: Authenticate with AWS using OIDC
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: GitHubActions
+          audience: sts.amazonaws.com
+          retry-max-attempts: 3
 
-      # Step 4: Verify AWS authentication
+      # Step 5: Verify AWS identity
       - name: Verify AWS identity
         run: aws sts get-caller-identity
 
-      # Step 5: Authenticate Docker with ECR
+      # Step 6: Authenticate Docker with ECR
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      # Step 6: Generate unique image tag
+      # Step 7: Generate unique image tag
       - name: Generate image tag
+        shell: bash
         run: |
           IMAGE_TAG="${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
           echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
           echo "Image tag: $IMAGE_TAG"
 
-      # Step 7: Build all three Docker images
+      # Step 8: Build Docker images
       - name: Build Docker images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
@@ -87,7 +137,7 @@ jobs:
               "./application/$SERVICE"
           done
 
-      # Step 8: Push Docker images to ECR
+      # Step 9: Push Docker images to ECR
       - name: Push Docker images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
@@ -103,7 +153,7 @@ jobs:
             docker push "$IMAGE_URI"
           done
 
-      # Step 9: Display build summary
+      # Step 10: Display build summary
       - name: Build summary
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
