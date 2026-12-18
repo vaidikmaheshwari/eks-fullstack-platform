@@ -29,3 +29,13 @@ output "codebuild_role_arn" {
 output "codebuild_log_group" {
   value = aws_cloudwatch_log_group.codebuild.name
 }
+
+output "github_actions_role_arn" {
+  description = "IAM role assumed by GitHub Actions"
+  value       = aws_iam_role.github_actions.arn
+}
+
+output "github_oidc_provider_arn" {
+  description = "GitHub OIDC identity provider ARN"
+  value       = aws_iam_openid_connect_provider.github.arn
+}

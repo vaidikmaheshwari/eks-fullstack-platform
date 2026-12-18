@@ -29,3 +29,21 @@ variable "github_repository_url" {
   description = "GitHub source code repoistory URL"
   type        = string
 }
+
+variable "github_owner" {
+  description = "GitHub repository owner"
+  type        = string
+  default     = "vaidikmaheshwari"
+}
+
+variable "github_repository" {
+  description = "GitHub repository name"
+  type        = string
+  default     = "eks-fullstack-platform"
+}
+
+variable "github_branch" {
+  description = "Branch allowed to assume AWS IAM role"
+  type        = string
+  default     = "main"
+}

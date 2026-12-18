@@ -1,0 +1,89 @@
+name: Build and Push Docker Images
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "application/**"
+      - ".github/workflows/ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+
+jobs:
+  build-and-push:
+    name: Build and Push to ECR
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Generate image tag
+        run: |
+          IMAGE_TAG="${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+          echo "Image tag: $IMAGE_TAG"
+
+      - name: Build Docker images
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          for SERVICE in frontend user-service task-service
+          do
+            IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
+
+            echo "Building $IMAGE_URI"
+
+            docker build \
+              -t "$IMAGE_URI" \
+              "./application/$SERVICE"
+          done
+
+      - name: Push Docker images
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          for SERVICE in frontend user-service task-service
+          do
+            IMAGE_URI="$ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG"
+
+            echo "Pushing $IMAGE_URI"
+
+            docker push "$IMAGE_URI"
+          done
+
+      - name: Build summary
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          echo "## Docker images pushed" >> "$GITHUB_STEP_SUMMARY"
+
+          for SERVICE in frontend user-service task-service
+          do
+            echo "- $ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          done
