@@ -1,0 +1,97 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: eks-platform-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+
+spec:
+  groups:
+    - name: infrastructure-alerts
+      rules:
+        - alert: HighNodeCPU
+          expr: |
+            100 - (
+              avg by (instance) (
+                rate(node_cpu_seconds_total{mode="idle"}[5m])
+              ) * 100
+            ) > 80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High node CPU usage"
+            description: "Node {{ $labels.instance }} CPU usage is {{ $value }}%"
+
+        - alert: HighNodeMemory
+          expr: |
+            100 * (
+              1 - node_memory_MemAvailable_bytes
+              / node_memory_MemTotal_bytes
+            ) > 85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High node memory usage"
+            description: "Node {{ $labels.instance }} memory usage is above 85%"
+
+    - name: kubernetes-alerts
+      rules:
+        - alert: ApplicationPodCrashLooping
+          expr: |
+            kube_pod_container_status_waiting_reason{
+              namespace="application",
+              reason="CrashLoopBackOff"
+            } == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Application container is crash looping"
+            description: "Pod {{ $labels.pod }}, container {{ $labels.container }} is failing"
+
+        - alert: DeploymentReplicasMismatch
+          expr: |
+            kube_deployment_spec_replicas{
+              namespace="application"
+            }
+            >
+            kube_deployment_status_replicas_available{
+              namespace="application"
+            }
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment replicas mismatch"
+            description: "Deployment {{ $labels.deployment }} has insufficient available replicas"
+
+    - name: application-alerts
+      rules:
+        - alert: HighApplicationErrorRate
+          expr: |
+            (
+              sum by (destination_service_name) (
+                rate(istio_requests_total{
+                  reporter="destination",
+                  destination_service_namespace="application",
+                  response_code=~"5.."
+                }[5m])
+              )
+              /
+              sum by (destination_service_name) (
+                rate(istio_requests_total{
+                  reporter="destination",
+                  destination_service_namespace="application"
+                }[5m])
+              )
+            ) * 100 > 5
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High application HTTP error rate"
+            description: "Service {{ $labels.destination_service_name }} has an error rate above 5%"
