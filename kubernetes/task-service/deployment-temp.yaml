@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: task-service-temp
+  namespace: application
+
+  labels:
+    app: task-service-temp
+
+spec:
+  replicas: 2
+
+  revisionHistoryLimit: 5
+
+  minReadySeconds: 10
+
+  progressDeadlineSeconds: 300
+
+  selector:
+    matchLabels:
+      app: task-service-temp
+      version: v1
+
+  strategy:
+    type: RollingUpdate
+
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: task-service-temp
+        version: v1
+
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: task-service-temp
+
+      containers:
+        - name: task-service
+
+          image: 871528007965.dkr.ecr.ap-south-1.amazonaws.com/eks-platform/task-service:82f4a39-50272942044-1
+
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 3002
+
+          envFrom:
+            - configMapRef:
+                name: application-config
+
+            - secretRef:
+                name: database-secret
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+
+            limits:
+              cpu: 500m
+              memory: 256Mi
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3

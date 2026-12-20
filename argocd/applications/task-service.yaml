@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+
+metadata:
+  name: task-service
+  namespace: argocd
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/vaidikmaheshwari/eks-fullstack-platform.git
+    targetRevision: main
+    path: kubernetes/task-service
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: application
+
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: task-service
+      namespace: application
+      jsonPointers:
+        - /spec/replicas
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
