@@ -33,7 +33,7 @@ spec:
             app: frontend
       containers:
       - name: frontend
-        image: 871528007965.dkr.ecr.ap-south-1.amazonaws.com/eks-platform/frontend:5d06cd9-50653939178-1
+        image: 871528007965.dkr.ecr.ap-south-1.amazonaws.com/eks-platform/frontend:b1ac634-50654845247-1
         imagePullPolicy: IfNotPresent
         ports:
         - name: http

@@ -33,7 +33,7 @@ spec:
             app: user-service
       containers:
       - name: user-service
-        image: 871528007965.dkr.ecr.ap-south-1.amazonaws.com/eks-platform/user-service:5d06cd9-50653939178-1
+        image: 871528007965.dkr.ecr.ap-south-1.amazonaws.com/eks-platform/user-service:b1ac634-50654845247-1
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
