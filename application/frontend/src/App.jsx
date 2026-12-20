@@ -64,6 +64,21 @@ export default function App() {
       <button onClick={loadData}>Refresh Services</button>
 
       {error && <p className="error">{error}</p>}
+      <div
+        style={{
+          backgroundColor: "#dcfce7",
+          padding: "15px",
+          borderRadius: "8px",
+          marginBottom: "20px",
+          color: "#166534",
+        }}
+      >
+        <h2>Automated GitOps Deployment Successful</h2>
+
+        <p>Deployed using GitHub Actions, Amazon ECR and Argo CD.</p>
+
+        <p>Release: 2.0</p>
+      </div>
 
       <section>
         <h2>User Service</h2>
