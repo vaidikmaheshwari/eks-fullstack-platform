@@ -1,0 +1,92 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+
+metadata:
+  name: application-routing
+  namespace: application
+
+spec:
+  hosts:
+    - "*"
+
+  gateways:
+    - istio-ingress/application-gateway
+
+  http:
+    - name: user-service-route
+
+      match:
+        - uri:
+            prefix: /api/users
+
+      route:
+        - destination:
+            host: user-service.application.svc.cluster.local
+            port:
+              number: 3001
+
+    - name: task-service-read-route
+      match:
+        - uri:
+            prefix: /api/tasks
+          method:
+            exact: GET
+
+      timeout: 5s
+
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+        retryOn: connect-failure,reset,503
+
+      route:
+        - destination:
+            host: task-service.application.svc.cluster.local
+            subset: v1
+            port:
+              number: 3002
+          weight: 90
+
+        - destination:
+            host: task-service.application.svc.cluster.local
+            subset: v2
+            port:
+              number: 3002
+          weight: 10
+
+    - name: task-service-route
+      match:
+        - uri:
+            prefix: /api/tasks
+
+      timeout: 5s
+
+      retries:
+        attempts: 0
+
+      route:
+        - destination:
+            host: task-service.application.svc.cluster.local
+            subset: v1
+            port:
+              number: 3002
+          weight: 90
+
+        - destination:
+            host: task-service.application.svc.cluster.local
+            subset: v2
+            port:
+              number: 3002
+          weight: 10
+
+    - name: frontend-route
+
+      match:
+        - uri:
+            prefix: /
+
+      route:
+        - destination:
+            host: frontend.application.svc.cluster.local
+            port:
+              number: 80

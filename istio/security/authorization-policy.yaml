@@ -1,0 +1,32 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+
+metadata:
+  name: task-service-access
+  namespace: application
+
+spec:
+  selector:
+    matchLabels:
+      app: task-service
+
+  action: ALLOW
+
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/istio-ingress/sa/istio-ingressgateway"
+
+      to:
+        - operation:
+            methods:
+              - GET
+              - POST
+
+            paths:
+              - /api/tasks
+              - /api/tasks/*
+
+            ports:
+              - "3002"
