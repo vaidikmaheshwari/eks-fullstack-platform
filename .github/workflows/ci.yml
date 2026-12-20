@@ -7,12 +7,17 @@ on:
     paths:
       - "application/**"
       - ".github/workflows/ci.yml"
+      - "cicd/update-images.py"
 
   workflow_dispatch:
 
 permissions:
   id-token: write
-  contents: read
+  contents: write
+
+concurrency:
+  group: eks-platform-main
+  cancel-in-progress: false
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION }}
@@ -24,7 +29,7 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       # Step 1: Checkout source code
@@ -166,3 +171,52 @@ jobs:
           do
             echo "- $ECR_REGISTRY/$PROJECT_NAME/$SERVICE:$IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
           done
+
+        # Step 11: Install YAML library
+      - name: Install YAML library
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+
+        # Step 12: Update Kubernetes image tags
+      - name: Update Kubernetes image tags
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+
+          python3 cicd/update-images.py
+
+        # Step 13: Commit and push updated manifests
+      - name: Commit updated Kubernetes manifests
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add kubernetes/frontend/deployment.yaml
+          git add kubernetes/user-service/deployment.yaml
+          git add kubernetes/task-service/deployment.yaml
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "chore: deploy images $IMAGE_TAG [skip ci]"
+
+          git push origin HEAD:main
+
+        # Step 14: Display deployment summary
+      - name: Deployment summary
+        run: |
+          echo "## GitOps deployment initiated" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "**Image Tag:** $IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "- Frontend manifest updated" >> "$GITHUB_STEP_SUMMARY"
+          echo "- User-service manifest updated" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Task-service manifest updated" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Argo CD will synchronize the updated manifests." >> "$GITHUB_STEP_SUMMARY"
