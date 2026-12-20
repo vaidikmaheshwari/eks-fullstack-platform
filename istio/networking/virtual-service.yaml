@@ -70,14 +70,14 @@ spec:
             subset: v1
             port:
               number: 3002
-          weight: 90
+          weight: 70
 
         - destination:
             host: task-service.application.svc.cluster.local
             subset: v2
             port:
               number: 3002
-          weight: 10
+          weight: 30
 
     - name: frontend-route
 
