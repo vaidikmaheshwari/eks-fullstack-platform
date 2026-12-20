@@ -1,0 +1,19 @@
+clusterName: eks-platform-cluster
+
+region: ap-south-1
+
+vpcId: vpc-0e59f5bd64e742f74
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

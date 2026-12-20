@@ -1,0 +1,30 @@
+cloudProvider: aws
+
+awsRegion: ap-south-1
+
+autoDiscovery:
+  clusterName: eks-platform-cluster
+
+replicaCount: 1
+
+rbac:
+  create: true
+  serviceAccount:
+    create: true
+    name: cluster-autoscaler
+
+extraArgs:
+  expander: least-waste
+  balance-similar-node-groups: "true"
+  scale-down-enabled: "true"
+  scale-down-unneeded-time: 10m
+  scale-down-delay-after-add: 10m
+  skip-nodes-with-local-storage: "true"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

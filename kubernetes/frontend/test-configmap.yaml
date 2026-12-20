@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: argocd-prune-test
+  namespace: application
+
+data:
+  message: "Testing Argo CD automatic pruning"
