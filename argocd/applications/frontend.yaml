@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+
+metadata:
+  name: frontend
+  namespace: argocd
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/vaidikmaheshwari/eks-fullstack-platform.git
+    targetRevision: main
+    path: kubernetes/frontend
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: application
+
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
